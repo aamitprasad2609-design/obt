@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Order Block Terminal</title>
+<meta name="claude:search" content="A mobile-friendly F&O stock screener that ranks stocks by order block zones. Each tile shows the zone, estimated buy and sell volume at each price level, and a scorecard of what price did after past alerts. Uses daily Yahoo Finance data refreshed every evening. Also gives a combined technical and fundamental BUY, HOLD or SELL verdict with a price range filter and a multibagger watch tag for swing trading.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#14202e;--mut:#6a7787;--up:#12a36b;--dn:#e0414d;--ac:#2f6fe0;--bd:#dde3ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1319;--card:#18202a;--tx:#e8edf2;--mut:#8a97a6;--up:#22c58b;--dn:#f0545f;--ac:#5b9dff;--bd:#2a3441}}
+:root[data-theme="dark"]{--bg:#0e1319;--card:#18202a;--tx:#e8edf2;--mut:#8a97a6;--up:#22c58b;--dn:#f0545f;--ac:#5b9dff;--bd:#2a3441}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:640px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:4px 0}.sub{color:var(--mut);font-size:12px}
+.badge{display:inline-block;background:var(--ac);color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;margin-left:6px;vertical-align:middle}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;text-align:center}
+.st b{display:block;font-size:18px}.st span{font-size:11px;color:var(--mut)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:6px 0;z-index:5}
+input{flex:1 1 100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:16px}
+button{padding:8px 12px;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:13px;min-height:38px}
+button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.t{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sym{font-weight:700;font-size:16px}.up{color:var(--up)}.dn{color:var(--dn)}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;color:#fff}
+.tag.b{background:var(--up)}.tag.s{background:var(--dn)}.tag.h{background:#d99a1c}.tag.mb{background:#7a4de0}
+.m{font-size:12px;color:var(--mut);margin-top:4px}
+.sb{height:6px;border-radius:3px;background:var(--dn);overflow:hidden;margin-top:6px}.sb i{display:block;height:100%;background:var(--up)}
+.det{display:none;margin-top:10px;border-top:1px solid var(--bd);padding-top:10px}.t.open .det{display:block}
+svg{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px}
+.h{display:flex;align-items:center;gap:6px;font-size:11px;height:15px}.h .lb{width:58px;text-align:right;color:var(--mut)}
+.h .bx{flex:1;display:flex;height:11px}.h .bx i:first-child{background:var(--up)}.h .bx i:last-child{background:var(--dn)}
+.h.z{background:rgba(47,111,224,.15);border-radius:3px}
+.al{font-size:12px;display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--bd)}
+.more{width:100%;margin:6px 0 20px}
+.note{font-size:11px;color:var(--mut);margin:8px 0 24px}
+</style></head><body><div class="w">
+<h1>Order Block Terminal <span class="badge">LIVE</span></h1>
+<div class="sub">F&amp;O screener · daily candles · Yahoo Finance · <span id="cnt"></span> stocks · updated <span id="ts"></span></div>
+<div class="stats"><div class="st"><b id="sA">-</b><span>Past alerts</span></div><div class="st"><b id="sH">-</b><span>Hit rate</span></div><div class="st"><b id="sI">-</b><span>In zone now</span></div></div>
+<div class="bar"><input id="q" placeholder="Search symbol…" autocomplete="off" autocapitalize="characters">
+<button data-f="all" class="on">All</button><input id="pmn" type="number" inputmode="numeric" placeholder="Min price ₹" style="flex:1 1 40%"><input id="pmx" type="number" inputmode="numeric" placeholder="Max price ₹" style="flex:1 1 40%"><button data-f="b">BUY</button><button data-f="h">HOLD</button><button data-f="s">SELL</button><button data-f="m">⭐ Multibagger</button><button data-f="z">In zone</button><button id="rf">↻ Reload</button></div>
+<div id="list"></div><button class="more" id="more">Show more</button>
+<div class="note">Data: daily candles and fundamentals from Yahoo Finance, refreshed after market close. It is unofficial, so verify prices in your broker app before trading. Order blocks = last opposing candle before a strong impulse move. Buy/sell volume per price is estimated from candle direction and volume, not true exchange order flow. A "hit" = price moved 1.5×ATR from the zone within 12 candles before closing through it. Verdict = 60% technical (EMA20/50, MACD, RSI, volume, momentum, order block) + 40% fundamental (ROE, debt/equity, growth, PE, promoter holding). BUY ≥65, SELL &lt;40, else HOLD. Multibagger = strong fundamentals + rising technicals: a shortlist to research, not a prediction. n/a means Yahoo has no data; if all fundamentals are missing the stock is ranked on technicals only. Insider holding stands in for promoter holding. Not investment advice.</div>
+</div>
+<script>
+const SYM=`RELIANCE TCS HDFCBANK INFY ICICIBANK SBIN BHARTIARTL ITC LT KOTAKBANK AXISBANK HINDUNILVR BAJFINANCE MARUTI SUNPHARMA TATAMOTORS TITAN ASIANPAINT ULTRACEMCO NTPC POWERGRID ONGC COALINDIA TATASTEEL JSWSTEEL HINDALCO ADANIENT ADANIPORTS WIPRO HCLTECH TECHM NESTLEIND BAJAJFINSV BAJAJ-AUTO EICHERMOT HEROMOTOCO M&M DRREDDY CIPLA DIVISLAB APOLLOHOSP GRASIM BPCL IOC GAIL VEDL SBILIFE HDFCLIFE ICICIPRULI INDUSINDBK BANKBARODA PNB CANBK FEDERALBNK IDFCFIRSTB AUBANK BANDHANBNK RBLBANK PFC RECLTD IRFC HAL BEL BHEL SAIL NMDC NATIONALUM JINDALSTEL TATAPOWER ADANIGREEN ADANIPOWER TORNTPHARM LUPIN AUROPHARMA ALKEM BIOCON ZYDUSLIFE GLENMARK MAXHEALTH LAURUSLABS DLF GODREJPROP OBEROIRLTY LODHA PRESTIGE PIDILITIND BERGEPAINT HAVELLS VOLTAS CROMPTON POLYCAB DIXON KAYNES TRENT DMART ZOMATO NYKAA PAYTM POLICYBZR NAUKRI IRCTC INDIGO TVSMOTOR ASHOKLEY BALKRISIND MRF APOLLOTYRE BOSCHLTD MOTHERSON SONACOMS EXIDEIND AMBUJACEM ACC SHREECEM DALBHARAT UPL PIIND COROMANDEL CHAMBLFERT DEEPAKNTR SRF NAVINFLUOR TATACHEM TATACOMM MPHASIS COFORGE PERSISTENT LTIM LTTS OFSS BSOFT CYIENT TATAELXSI MUTHOOTFIN MANAPPURAM CHOLAFIN SHRIRAMFIN LICHSGFIN M&MFIN BAJAJHLDNG SBICARD HDFCAMC ABCAPITAL MCX BSE CDSL ANGELONE IEX COLPAL DABUR MARICO GODREJCP TATACONSUM UBL MCDOWELL-N VBL BRITANNIA JUBLFOOD PAGEIND BATAINDIA CONCOR INDHOTEL PETRONET IGL MGL GUJGASLTD OIL HINDPETRO LICI SIEMENS ABB CUMMINSIND BHARATFORG ESCORTS SUPREMEIND ASTRAL INDIAMART LALPATHLAB METROPOLIS GMRAIRPORT KEI UNIONBANK IDBI YESBANK BANKINDIA ZEEL SUNTV PVRINOX NAM-INDIA PEL TIINDIA OBEROI MFSL SYNGENE ABFRL TATATECH JIOFIN`.split(/\s+/);
+const $=s=>document.querySelector(s);
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(x){let h=2166136261;for(const c of x){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function gen(sym,seed){const r=rng(hash(sym)+seed*7919);let p=80+r()*3900,d=0;const c=[];
+for(let i=0;i<150;i++){if(r()<.06)d=(r()<.5?-1:1)*(.005+r()*.006);else d*=.65;const o=p,ch=d+(r()-.5)*.007,cl=o*(1+ch);
+c.push({o,h:Math.max(o,cl)*(1+r()*.002),l:Math.min(o,cl)*(1-r()*.002),c:cl,v:Math.round((50+r()*150)*(1+Math.abs(ch)*150))*1000});p=cl}return c}
+function analyze(c){
+ const atr=i=>{let s=0,k=0;for(let j=Math.max(1,i-13);j<=i;j++){s+=c[j].h-c[j].l;k++}return s/k};
+ const obs=[];let last=-9;
+ for(let i=14;i<c.length-3;i++){const a=atr(i),mv=c[i+3].c-c[i].c,dir=mv>0?1:-1;
+  if(Math.abs(mv)>2.2*a&&(c[i].c-c[i].o)*dir<0&&i-last>3){last=i;obs.push({i,dir,lo:c[i].l,hi:c[i].h,str:Math.abs(mv)/a,atr:a})}}
+ for(const o of obs){o.alert=null;o.res=null;
+  for(let j=o.i+4;j<c.length;j++)if(c[j].l<=o.hi&&c[j].h>=o.lo){o.alert=j;break}
+  o.broken=c.slice(o.i+4).some(x=>o.dir>0?x.c<o.lo:x.c>o.hi);
+  if(o.alert!=null){const j=o.alert,tg=o.dir>0?o.hi+1.5*o.atr:o.lo-1.5*o.atr;let res=null;
+   for(let k=j+1;k<Math.min(c.length,j+13);k++){if(o.dir>0){if(c[k].h>=tg){res='hit';break}if(c[k].c<o.lo){res='miss';break}}else{if(c[k].l<=tg){res='hit';break}if(c[k].c>o.hi){res='miss';break}}}
+   o.res=res||(j+12<c.length?'miss':'open')}}
+ const n=c.length,px=c[n-1].c;
+ const cur=obs.filter(o=>!o.broken&&(o.alert==null||o.alert>=n-2));
+ let best=null,bs=-1;
+ for(const o of cur){const dist=px>o.hi?px-o.hi:px<o.lo?o.lo-px:0;o.dist=dist;o.inz=dist===0;
+  o.score=Math.round(60*Math.min(1,o.str/5)+40/(1+dist/o.atr));if(o.score>bs){bs=o.score;best=o}}
+ return{obs,best,px,chg:(px/c[n-2].c-1)*100}}
+function prof(c,B=14){const s=c.slice(-80),lo=Math.min(...s.map(x=>x.l)),hi=Math.max(...s.map(x=>x.h)),st=(hi-lo)/B;
+ const b=Array.from({length:B},(_,k)=>({lo:lo+k*st,hi:lo+(k+1)*st,b:0,s:0}));
+ for(const x of s){const k0=Math.min(B-1,Math.floor((x.l-lo)/st)),k1=Math.min(B-1,Math.floor((x.h-lo)/st)),n=k1-k0+1;
+  for(let k=k0;k<=k1;k++)x.c>=x.o?b[k].b+=x.v/n:b[k].s+=x.v/n}return b}
+const VL={b:'BUY',h:'HOLD',s:'SELL'};const nv=(x,u='')=>isNaN(x)?'n/a':x+u;
+function ema(c,n){const k=2/(n+1);let e=c[0].c;const o=[e];for(let i=1;i<c.length;i++){e=c[i].c*k+e*(1-k);o.push(e)}return o}
+function rsi(c,n=14){let g=0,l=0;for(let i=c.length-n;i<c.length;i++){const x=c[i].c-c[i-1].c;x>0?g+=x:l-=x}return l?100-100/(1+g/l):100}
+function verdict(d){const c=d.c,n=c.length,e20=ema(c,20)[n-1],e50=ema(c,50)[n-1],m=ema(c,12)[n-1]-ema(c,26)[n-1],R=rsi(c),
+ va=c.slice(-5).reduce((a,x)=>a+x.v,0)/5,vb=c.slice(-25,-5).reduce((a,x)=>a+x.v,0)/20,ret=d.px/c[n-21].c-1,r=rng(hash(d.s)+99);
+ d.rsi=R;d.macd=m>0;d.t20=d.px>e20;d.t50=e20>e50;d.atr=c.slice(-14).reduce((a,x)=>a+x.h-x.l,0)/14;
+ d.tech=Math.max(0,Math.min(100,(d.t20?20:0)+(d.t50?20:0)+(m>0?15:0)+(R>=50&&R<=70?15:R>=40&&R<50?5:0)+(va>1.2*vb&&d.chg>0?10:0)+(ret>0?10:0)+(d.best?(d.best.dir>0?10:-10):0)));
+ const f=d.fd={pe:NaN,roe:NaN,de:NaN,rg:NaN,pg:NaN,pr:NaN,...(d.fd0||{})};for(const k in f)if(f[k]==null)f[k]=NaN;d.hasF=Object.values(f).some(v=>!isNaN(v));
+ d.fund=(f.roe>=15?20:f.roe>=10?10:0)+(f.de<=.5?20:f.de<=1?10:0)+(f.rg>=15?20:f.rg>=8?10:0)+(f.pg>=20?20:f.pg>=10?10:0)+(f.pe<=30?10:f.pe<=45?5:0)+(f.pr>=50?10:0);
+ d.comb=d.hasF?Math.round(.6*d.tech+.4*d.fund):d.tech;d.v=d.comb>=65&&d.tech>=55?'b':d.comb<40?'s':'h';
+ d.mb=d.fund>=70&&d.tech>=60&&f.rg>=15&&f.pg>=20&&f.de<=1}
+function plan(d){const f=d.fd,p=d.px,b=d.v==='s'?-1:1;
+ const m=`<div class="m" style="margin-bottom:8px">RSI ${d.rsi.toFixed(0)} · ${d.t20?'Above':'Below'} EMA20 · EMA20 ${d.t50?'>':'<'} EMA50 · MACD ${d.macd?'+':'−'} · Revenue growth ${nv(f.rg,'%')} · Profit growth ${nv(f.pg,'%')} · D/E ${nv(f.de)} · Insider holding ${nv(f.pr,'%')}</div>`;
+ return `<div class="m" style="margin-bottom:6px"><b>${VL[d.v]}</b> · ${d.v==='h'?'Wait for a clearer signal':`Entry ${f2(p)} · Stop ${f2(p-b*1.5*d.atr)} · Target ${f2(p+b*3*d.atr)} (1:2)`}</div>`+m}
+const f2=x=>x>=1000?x.toFixed(1):x.toFixed(2);
+let RAW=[],UPD='',DATA=[],filt='all',shown=25,seed=1,query='',pmin=0,pmax=1e9;
+function build(){DATA=RAW.map(x=>{const c=x.c.map(a=>({o:a[0],h:a[1],l:a[2],c:a[3],v:a[4]})),a=analyze(c);return{s:x.s,c,fd0:x.fd,...a}});
+ DATA.forEach(d=>{d.score=d.best?d.best.score:0;if(d.best){const p=prof(d.c).filter(b=>b.hi>=d.best.lo&&b.lo<=d.best.hi);const B=p.reduce((a,b)=>a+b.b,0),S=p.reduce((a,b)=>a+b.s,0);d.bp=B+S?B/(B+S):.5}else d.bp=.5;
+  const done=d.obs.filter(o=>o.res==='hit'||o.res==='miss');d.n=done.length;d.h=done.filter(o=>o.res==='hit').length});
+ DATA.forEach(verdict);DATA.sort((a,b)=>b.comb-a.comb);
+ const T=DATA.reduce((a,d)=>a+d.n,0),H=DATA.reduce((a,d)=>a+d.h,0);
+ $('#sA').textContent=T;$('#sH').textContent=T?Math.round(H/T*100)+'%':'-';$('#sI').textContent=DATA.filter(d=>d.best&&d.best.inz).length;
+ $('#cnt').textContent=DATA.length;$('#ts').textContent=UPD;render()}
+function chart(d){const c=d.c.slice(-60),W=320,H=160,mn=Math.min(...c.map(x=>x.l),d.best?d.best.lo:1e9),mx=Math.max(...c.map(x=>x.h),d.best?d.best.hi:0),y=v=>H-6-(v-mn)/(mx-mn)*(H-12),bw=W/60;
+ let s=`<svg viewBox="0 0 ${W} ${H}">`;
+ if(d.best){const col=d.best.dir>0?'var(--up)':'var(--dn)';s+=`<rect x="0" y="${y(d.best.hi)}" width="${W}" height="${Math.max(2,y(d.best.lo)-y(d.best.hi))}" fill="${col}" opacity=".18"/>`}
+ c.forEach((x,i)=>{const u=x.c>=x.o,col=u?'var(--up)':'var(--dn)',cx=i*bw+bw/2;
+  s+=`<line x1="${cx}" x2="${cx}" y1="${y(x.h)}" y2="${y(x.l)}" stroke="${col}" stroke-width="1"/><rect x="${cx-bw*.35}" y="${y(Math.max(x.o,x.c))}" width="${bw*.7}" height="${Math.max(1,Math.abs(y(x.o)-y(x.c)))}" fill="${col}"/>`});
+ return s+'</svg>'}
+function detail(d){const o=d.best,p=prof(d.c),mx=Math.max(...p.map(b=>b.b+b.s));
+ let h=plan(d)+chart(d)+'<div class="m" style="margin:8px 0 4px">Estimated buy / sell volume by price (last 80 candles)</div>';
+ for(let k=p.length-1;k>=0;k--){const b=p[k],z=o&&b.hi>=o.lo&&b.lo<=o.hi,t=b.b+b.s||1;
+  h+=`<div class="h${z?' z':''}"><span class="lb">${f2((b.lo+b.hi)/2)}</span><span class="bx" style="width:${(b.b+b.s)/mx*100}%"><i style="width:${b.b/t*100}%"></i><i style="width:${b.s/t*100}%"></i></span></div>`}
+ h+='<div class="m" style="margin:10px 0 2px">Past alerts (price returned to zone)</div>';
+ const al=d.obs.filter(o=>o.alert!=null).slice(-6).reverse();
+ h+=al.length?al.map(o=>`<div class="al"><span>${o.dir>0?'Buy':'Sell'} zone ${f2(o.lo)}–${f2(o.hi)}</span><b class="${o.res==='hit'?'up':o.res==='miss'?'dn':''}">${o.res==='hit'?'✓ hit':o.res==='miss'?'✗ miss':'… open'}</b></div>`).join(''):'<div class="m">No alerts yet</div>';
+ return h}
+function render(){let L=DATA.filter(d=>d.s.includes(query)&&d.px>=pmin&&d.px<=pmax&&(filt==='all'||(filt==='z'&&d.best&&d.best.inz)||(filt==='m'&&d.mb)||filt===d.v));
+ const v=L.slice(0,shown);
+ $('#list').innerHTML=v.map((d,i)=>{const o=d.best;return`<div class="t" data-s="${d.s}"><div class="r"><div><span class="sym">${d.s}</span> <span class="tag ${d.v}">${VL[d.v]}</span>${d.mb?' <span class="tag mb">⭐ MULTIBAGGER</span>':''}${o&&o.inz?' <span class="tag" style="background:var(--ac)">IN ZONE</span>':''}</div><div style="text-align:right"><b>${f2(d.px)}</b> <span class="${d.chg>=0?'up':'dn'}" style="font-size:12px">${d.chg>=0?'+':''}${d.chg.toFixed(2)}%</span></div></div>
+ <div class="m">Swing score <b>${d.comb}</b> · Tech ${d.tech} · Fund ${d.hasF?d.fund:'n/a'} · PE ${nv(d.fd.pe)} · ROE ${nv(d.fd.roe,'%')}</div>${o?`<div class="m">${o.dir>0?'Buy':'Sell'} zone ${f2(o.lo)} – ${f2(o.hi)} · ${o.inz?'price inside':(o.dist/d.px*100).toFixed(2)+'% away'} · Score <b>${d.score}</b> · Hit rate ${d.n?d.h+'/'+d.n:'–'}</div><div class="sb" title="Estimated buy share in zone"><i style="width:${d.bp*100}%"></i></div><div class="m">Buy ${Math.round(d.bp*100)}% / Sell ${Math.round((1-d.bp)*100)}% inside zone (est.)</div>`:'<div class="m">No active order block</div>'}
+ <div class="det"></div></div>`}).join('')||'<div class="m">No matches</div>';
+ $('#more').style.display=L.length>shown?'block':'none'}
+$('#list').addEventListener('click',e=>{const t=e.target.closest('.t');if(!t)return;const d=DATA.find(x=>x.s===t.dataset.s);
+ if(!t.classList.contains('open')&&!t.querySelector('.det').innerHTML)t.querySelector('.det').innerHTML=detail(d);t.classList.toggle('open')});
+$('#q').addEventListener('input',e=>{query=e.target.value.toUpperCase().trim();shown=25;render()});
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-f]').forEach(x=>x.classList.remove('on'));b.classList.add('on');filt=b.dataset.f;shown=25;render()});
+$('#more').onclick=()=>{shown+=25;render()};
+$('#rf').onclick=()=>location.reload();
+$('#pmn').oninput=e=>{pmin=+e.target.value||0;shown=25;render()};$('#pmx').oninput=e=>{pmax=+e.target.value||1e9;shown=25;render()};
+fetch('data.json?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{RAW=j.stocks;UPD=j.updated;build()}).catch(()=>{$('#list').innerHTML='<div class="m">No data yet. In GitHub open Actions, then Update data, then Run workflow. Reload this page when it finishes.</div>';$('#more').style.display='none'});
+</script></body></html>
